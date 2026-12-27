@@ -1,11 +1,8 @@
-# 杭工e家 · 呆呆面板脚本（hanggongefamily）
+# 杭工e家 · 呆呆面板/青龙脚本（hanggongefamily）
 
 把 [AutoTicket](https://github.com/BAOfanTing/AutoTicket) 的 JS 逻辑改造成适配
-[呆呆面板 daidai-panel](https://github.com/linzixuanzz/daidai-panel) 的定时任务脚本。
+[呆呆面板 daidai-panel](https://github.com/linzixuanzz/daidai-panel)（类青龙）的定时任务脚本。
 单账号版本。
-
-> 脚本不含任何推送代码，结果打印到 stdout，由面板的「任务执行结果通知」汇报，
-> 因此也不再依赖面板的 `sendNotify.js`，搬到青龙同样能跑。
 
 > ⚠️ 本项目基于 API 逆向，仅供学习研究。请遵守当地法律法规及杭工e家 App 的用户协议，风险自负。
 
@@ -15,16 +12,17 @@
 
 | 文件 | 类型 | 说明 |
 |------|------|------|
-| `hzgh_signin.js` | **任务** | 每日签到：登录签到 → N 次日常签到 → 评论 → 查询积分，最后打印结果汇总 |
+| `hzgh_signin.js` | **任务** | 每日签到：登录签到 → N 次日常签到 → 评论 → 查询积分，结果汇总一条通知 |
 | `hzgh_exchange.js` | **任务** | 定时抢券：等到目标时刻（可校准服务器时间）后开抢，带最大时长/次数上限 |
 | `hzgh_lib_config.js` | 库 | 从环境变量读取全部配置 |
 | `hzgh_lib_encrypt.js` | 库 | RSA + 3DES 请求加密/签名（逆向所得，未改动） |
 | `hzgh_lib_decrypt.js` | 库 | 响应 `data2` 解密（兼容不同 Node 版本，见第七节 CVE 说明） |
 | `hzgh_lib_http.js` | 库 | HTTP 请求 + 服务器时间校准 |
+| `sendNotify.js` | 库 | 多通道推送（Bark/TG/Server酱/PushPlus/企业微信/钉钉/飞书） |
 | `hzgh_login.py` | **手动工具** | 短信/密码登录取码，拿到 `login_name`/`ses_id`；也能校验现有 ses_id 是否有效（Python） |
 | `requirements.txt` | 依赖 | `hzgh_login.py` 的 pip 依赖（requests、pycryptodome） |
 
-「任务」文件会被面板识别为定时任务，`hzgh_lib_*` 是共享库。
+「任务」文件会被面板识别为定时任务，其余 `hzgh_lib_*` / `sendNotify.js` 是共享库。
 `hzgh_login.py` 是**手动运行**的取码工具，**不能作为面板任务运行**（原因见「四、登录取码」）。
 
 ---
@@ -62,14 +60,9 @@
 | `HZGH_EXCHANGE_MAX_MS` | `15000` | 最长持续时长(ms)，到点即停 |
 | `HZGH_EXCHANGE_MAX_ATTEMPTS` | `200` | 最大尝试次数 |
 
-### 通知
-不用配，脚本里也没有推送代码。面板的「任务执行结果通知」会按状态（成功/失败/超时/
-手动终止）自动汇报，结果汇总在任务日志里。
-
-这样做的原因：脚本自己调面板通知接口时，只要有**任一**渠道发送失败（例如 Telegram
-连不上），接口就返回非 2xx，`sendNotify` 会 reject —— 签到明明全部成功，任务却被判
-失败并推一条误报的「签到异常」。把推送交给面板后不存在这个问题，而且脚本硬崩或被
-超时杀掉时面板照样能通知，覆盖面反而更广。
+### 可选（通知）
+默认直接复用面板「通知设置」里配好的渠道，不用配。想单独指定推送通道时，
+可用环境变量覆盖，变量名见 `sendNotify.js` 头部。
 
 ---
 
@@ -129,7 +122,7 @@ python3 hzgh_login.py
 ## 六、用订阅方式拉取（可选）
 
 ```
-ql repo https://github.com/Ikeltis/hanggongefamily.git "hzgh_signin|hzgh_exchange" "" "hzgh_lib_|hzgh_login" "main"
+ql repo https://github.com/Ikeltis/hanggongefamily.git "hzgh_signin|hzgh_exchange" "" "hzgh_lib_|sendNotify|hzgh_login" "main"
 ```
 
 注意 `hzgh_login` 在依赖段而不是白名单 —— 它是手动运行的取码工具（见第四节），

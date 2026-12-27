@@ -27,8 +27,7 @@ const CONFIG = require('./hzgh_lib_config.js');
 const { encryptRequest, isSlowResponse } = require('./hzgh_lib_encrypt.js');
 const { smartDecrypt } = require('./hzgh_lib_decrypt.js');
 const { sendRequest, getServerTimeOffset } = require('./hzgh_lib_http.js');
-// 本脚本不发通知：结果汇总打印到 stdout，由面板的「任务执行结果通知」汇报。
-// 脚本自己推送反而会把通道故障（如 Telegram 连不上）变成任务失败。
+const sendNotify = require('./sendNotify.js');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -162,11 +161,13 @@ async function main() {
     }
     console.log('\n' + '='.repeat(50));
     console.log(`📋 ${title}\n${body}`);
+    await sendNotify(title, body);
 }
 
 if (require.main === module) {
-    main().catch((err) => {
+    main().catch(async (err) => {
         console.error('❌ 任务异常：', err.message);
+        try { await sendNotify('杭工e家 · 抢券异常', err.message); } catch (_) {}
         process.exitCode = 1;
     });
 }
